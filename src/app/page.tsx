@@ -1,5 +1,6 @@
 "use client"
 
+import { Markdown } from "@/components/markdown"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import type { Message } from "@/lib/types"
@@ -68,7 +69,7 @@ export default function Page() {
   }
 
   return (
-    <main className="mx-auto grid h-screen max-w-xl grid-rows-[1fr_auto] px-4">
+    <main className="mx-auto grid h-screen max-w-2xl grid-rows-[1fr_auto] px-4">
       <Chat className={cn("py-4", !messages.length && "flex items-center justify-center")}>
         {!messages.length && <ChatPlaceholder />}
 
@@ -76,14 +77,14 @@ export default function Page() {
           <Message
             key={i}
             className={cn(
-              msg.role === "user" && "self-end text-right",
-              msg.role === "bot" && "bg-secondary self-start text-left"
+              msg.role === "user" && "self-end text-right md:ml-6",
+              msg.role === "bot" && "bg-secondary self-start text-left md:mr-6"
             )}
           >
-            {msg.message}
+            <Markdown>{msg.message}</Markdown>
             {isLoading && msg.role === "bot" && i === messages.length - 1 && (
               <LoaderInline
-                className={cn(messages[messages.length - 1].message.length === 0 ? "animate-pulse" : "ml-1")}
+                className={cn(messages[messages.length - 1].message.length === 0 ? "animate-pulse" : "hidden")}
               />
             )}
           </Message>

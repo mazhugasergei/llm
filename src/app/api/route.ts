@@ -9,6 +9,7 @@ export const POST = async (req: NextRequest) => {
     body: JSON.stringify({
       model: process.env.MODEL ?? "codellama",
       prompt: body.prompt,
+      system: "Response in markdown format. Avoiding starting with a heading.",
     }),
   })
 
