@@ -1,7 +1,10 @@
 "use client"
 
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
 import type { Message } from "@/lib/types"
 import { useState } from "react"
+import { cn } from "@/utils"
 
 export default function Page() {
   const [input, setInput] = useState("")
@@ -64,23 +67,24 @@ export default function Page() {
         {messages.map((msg, i) => (
           <div
             key={i}
-            className={`p-2 rounded ${msg.role === "user" ? "bg-blue-100 text-right" : "bg-gray-100 text-left"}`}
+            className={cn(
+              "px-4 py-3 rounded-md  border text-sm",
+              msg.role === "user" && "text-right",
+              msg.role === "bot" && "bg-secondary text-left"
+            )}
           >
             <span>{msg.content}</span>
           </div>
         ))}
       </div>
       <div className="flex space-x-2">
-        <input
+        <Input
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && handleSend()}
-          className="flex-1 border p-2 rounded"
           placeholder="Type a message"
         />
-        <button onClick={handleSend} className="bg-blue-500 text-white px-4 py-2 rounded">
-          Send
-        </button>
+        <Button onClick={handleSend}>Send</Button>
       </div>
     </div>
   )
