@@ -3,37 +3,44 @@
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import type { Message } from "@/lib/types"
-import { useState } from "react"
 import { cn } from "@/utils"
+import React, { useState } from "react"
+import { useForm } from "react-hook-form"
+
+type FormData = {
+  prompt: string
+}
 
 export default function Page() {
-  const [input, setInput] = useState("")
+  const { register, handleSubmit, reset: resetForm } = useForm<FormData>()
+  const [isLoading, setIsLoading] = useState(false)
   const [messages, setMessages] = useState<Message[]>([])
 
-  const handleSend = async () => {
-    const userMessage: Message = { role: "user", content: input }
+  const onSubmit = async ({ prompt }: FormData) => {
+    setIsLoading(true)
+    const userMessage: Message = { role: "user", message: prompt }
     const updatedMessages = [...messages, userMessage]
-
     setMessages(updatedMessages)
-    setInput("")
+    resetForm()
+
+    setMessages((prev) => [...prev, { role: "bot", message: "" }])
 
     const res = await fetch("/api", {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ prompt: input }),
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ prompt }),
     })
 
     const reader = res.body?.getReader()
     const decoder = new TextDecoder("utf-8")
     let buffer = ""
-    let botResponse = ""
+    let message = ""
 
-    // Start bot message with empty content
-    setMessages((prev) => [...prev, { role: "bot", content: "" }])
+    if (!reader) {
+      setIsLoading(false)
+      return
+    }
 
-    if (!reader) return
     while (true) {
       const { done, value } = await reader.read()
       if (done) break
@@ -45,47 +52,68 @@ export default function Page() {
       for (const line of lines) {
         try {
           const json = JSON.parse(line)
-          botResponse += json.response
+          message += json.response
           setMessages((prev) => {
-            const newMessages = [...prev]
-            newMessages[newMessages.length - 1] = {
-              role: "bot",
-              content: botResponse,
-            }
-            return newMessages
+            const res = [...prev]
+            res[res.length - 1] = { role: "bot", message }
+            return res
           })
         } catch {
           // ignore malformed chunks
         }
       }
     }
+
+    setIsLoading(false)
   }
 
   return (
-    <div className="p-4 max-w-xl mx-auto space-y-4">
-      <div className="space-y-2">
+    <main className="mx-auto grid h-screen max-w-xl grid-rows-[1fr_auto] px-4">
+      <Chat className={cn("py-4", !messages.length && "flex items-center justify-center")}>
+        {!messages.length && <ChatPlaceholder />}
+
         {messages.map((msg, i) => (
-          <div
+          <Message
             key={i}
             className={cn(
-              "px-4 py-3 rounded-md  border text-sm",
-              msg.role === "user" && "text-right",
-              msg.role === "bot" && "bg-secondary text-left"
+              msg.role === "user" && "self-end text-right",
+              msg.role === "bot" && "bg-secondary self-start text-left"
             )}
           >
-            <span>{msg.content}</span>
-          </div>
+            {msg.message}
+            {isLoading && msg.role === "bot" && i === messages.length - 1 && (
+              <LoaderInline
+                className={cn(messages[messages.length - 1].message.length === 0 ? "animate-pulse" : "ml-1")}
+              />
+            )}
+          </Message>
         ))}
-      </div>
-      <div className="flex space-x-2">
-        <Input
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && handleSend()}
-          placeholder="Type a message"
-        />
-        <Button onClick={handleSend}>Send</Button>
-      </div>
-    </div>
+      </Chat>
+
+      <form onSubmit={handleSubmit(onSubmit)} className="flex space-x-2 py-2">
+        <Input {...register("prompt", { required: true })} placeholder="Type a message" autoComplete="off" />
+        <Button type="submit">Send</Button>
+      </form>
+    </main>
   )
 }
+
+const LoaderInline = ({ children, className, ...props }: React.ComponentProps<"span">) => (
+  <span className={cn("bg-muted-foreground inline-block size-3 rounded-full align-middle", className)} {...props}>
+    {children}
+  </span>
+)
+
+const ChatPlaceholder = () => <span className="text-muted-foreground text-center text-xl font-medium">Hello</span>
+
+const Chat = ({ children, className, ...props }: React.ComponentProps<"div">) => (
+  <div className={cn("flex flex-col gap-2 overflow-y-auto", className)} {...props}>
+    {children}
+  </div>
+)
+
+const Message = ({ children, className, ...props }: React.ComponentProps<"div">) => (
+  <div className={cn("bg-background rounded-md border px-4 py-3 text-sm", className)} {...props}>
+    {children}
+  </div>
+)

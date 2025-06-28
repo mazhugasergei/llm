@@ -5,11 +5,9 @@ export const POST = async (req: NextRequest) => {
 
   const response = await fetch("http://localhost:11434/api/generate", {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      model: "codellama",
+      model: process.env.MODEL ?? "codellama",
       prompt: body.prompt,
     }),
   })

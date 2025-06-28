@@ -5,5 +5,5 @@
   "tabWidth": 2,
   "semi": false,
   "quoteProps": "as-needed",
-  "plugins": ["prettier-plugin-tailwindcss", "prettier-plugin-sort-imports"]
+  "plugins": ["prettier-plugin-tailwindcss"]
 }
