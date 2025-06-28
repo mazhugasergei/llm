@@ -1,5 +1,8 @@
-import { Inter as MainFont } from "next/font/google"
+import { Header } from "@/components/header"
+import { ThemeProvider } from "@/components/theme-provider"
+import { Toaster } from "@/components/ui/sonner"
 import type { Metadata } from "next"
+import { Inter as MainFont } from "next/font/google"
 import "./globals.css"
 
 export const metadata: Metadata = {
@@ -13,8 +16,16 @@ const mainFont = MainFont({
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
-      <body className={mainFont.className}>{children}</body>
+    <html lang="en" suppressHydrationWarning>
+      <body className={mainFont.className}>
+        <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
+          <div className="mx-auto grid min-h-screen max-w-2xl grid-rows-[auto_1fr] px-4">
+            <Header />
+            {children}
+            <Toaster />
+          </div>
+        </ThemeProvider>
+      </body>
     </html>
   )
 }
