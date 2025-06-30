@@ -3,3 +3,7 @@ export type Message = {
   content: string
   variant?: "default" | "destructive"
 }
+
+export type ChatFormData = {
+  prompt: string
+}

@@ -3,17 +3,13 @@
 import { Markdown } from "@/components/markdown"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import type { Message } from "@/lib/types"
+import type { ChatFormData, Message } from "@/lib/types"
 import { cn } from "@/utils"
 import React, { useEffect, useRef, useState } from "react"
 import { useForm } from "react-hook-form"
 
-type FormData = {
-  prompt: string
-}
-
 export function Chat() {
-  const { register, handleSubmit, reset: resetForm } = useForm<FormData>()
+  const { register, handleSubmit, reset: resetForm } = useForm<ChatFormData>()
   const abortControllerRef = useRef<AbortController | null>(null)
   const bottomRef = useRef<HTMLDivElement>(null)
   const [isLoading, setIsLoading] = useState(false)
@@ -21,25 +17,24 @@ export function Chat() {
 
   useEffect(() => {
     return () => {
+      // abort any pending requests on unmount
       abortControllerRef.current?.abort()
     }
   }, [])
 
-  useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" })
-  }, [messages])
-
-  const onSubmit = async ({ prompt = "" }: FormData) => {
+  const onSubmit = async ({ prompt = "" }: ChatFormData) => {
     setIsLoading(true)
 
     const _prompt = prompt.trim()
     if (!_prompt.length) return
 
+    // handle user message on client side
     const userMessage: Message = { role: "user", content: _prompt }
     const updatedMessages = [...messages, userMessage]
     setMessages(updatedMessages)
     resetForm()
 
+    // create an abort controller
     const controller = new AbortController()
     abortControllerRef.current = controller
 
@@ -51,13 +46,16 @@ export function Chat() {
         signal: controller.signal,
       })
 
+      // handle error on client side
       if (!response.ok || !response.body) {
-        setIsLoading(false)
-        setMessages((prev) => [...prev, { role: "bot", content: "Ollama API error", variant: "destructive" }])
-        return
+        throw new Error("Ollama API error")
       }
 
+      // create an empty bot message on client side
       setMessages((prev) => [...prev, { role: "bot", content: "" }])
+
+      // scroll to bottom when messages change
+      bottomRef.current?.scrollIntoView({ behavior: "smooth" })
 
       const reader = response.body.getReader()
       const decoder = new TextDecoder("utf-8")
@@ -87,12 +85,9 @@ export function Chat() {
         }
       }
     } catch (error: any) {
-      if (error.name === "AbortError") {
-        // ignore abort errors
-      } else {
-        console.error(error)
-        setMessages((prev) => [...prev, { role: "bot", content: error.message, variant: "destructive" }])
-      }
+      if (error.name === "AbortError") return
+      console.error(error)
+      setMessages((prev) => [...prev, { role: "bot", content: error.message, variant: "destructive" }])
     } finally {
       setIsLoading(false)
       abortControllerRef.current = null
@@ -109,7 +104,7 @@ export function Chat() {
             key={i}
             variant={msg.variant ?? (msg.role === "bot" ? "secondary" : "default")}
             className={cn(
-              msg.role === "user" && "self-end border text-right md:ml-6",
+              msg.role === "user" && "self-end text-right md:ml-6",
               msg.role === "bot" && "self-start text-left md:mr-6"
             )}
           >
@@ -127,7 +122,7 @@ export function Chat() {
         <div className="relative isolate flex justify-end">
           <Input
             {...register("prompt", { required: !isLoading })}
-            placeholder="Type a message"
+            placeholder="Ask anything"
             autoComplete="off"
             className="absolute inset-0 -z-1 h-full w-full rounded-full border-none pr-19 pl-4"
           />
@@ -139,7 +134,7 @@ export function Chat() {
             )}
             {isLoading && (
               <Button size="icon" onClick={() => abortControllerRef.current?.abort()} className="size-8 rounded-full">
-                <div className="bg-background size-2.5" />
+                <div className="bg-background size-2.5 rounded-[.15rem]" />
               </Button>
             )}
           </div>
@@ -174,7 +169,7 @@ const Message = ({
 }: React.ComponentProps<"div"> & { variant?: "default" | "destructive" | "secondary" }) => (
   <div
     className={cn(
-      "bg-background rounded-md px-4 py-3 text-sm",
+      "bg-background rounded-md border px-4 py-3 text-sm",
       variant === "default" && "bg-background",
       variant === "secondary" && "bg-secondary",
       variant === "destructive" && "bg-background border-destructive text-destructive",
