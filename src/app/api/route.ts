@@ -3,40 +3,40 @@ import { NextRequest } from "next/server"
 export const POST = async (req: NextRequest) => {
   const body = await req.json()
 
-  const response = await fetch("http://localhost:11434/api/generate", {
+  const response = await fetch("http://localhost:11434/api/chat", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      model: process.env.MODEL ?? "codellama",
-      prompt: body.prompt,
-      system: "Response in markdown format. Avoiding starting with a heading.",
+      model: process.env.MODEL ?? "llama3",
+      messages: body.messages,
+      stream: true,
     }),
   })
 
-  const reader = response.body?.getReader()
+  if (!response.body) {
+    return new Response("No body in Ollama response", { status: 500 })
+  }
+
+  const reader = response.body.getReader()
   const decoder = new TextDecoder()
 
   const stream = new ReadableStream({
     async start(controller) {
-      if (!reader) {
-        controller.close()
-        return
-      }
-
       while (true) {
         const { done, value } = await reader.read()
         if (done) break
+
         const chunk = decoder.decode(value)
         const lines = chunk.split("\n").filter(Boolean)
 
         for (const line of lines) {
           try {
             const json = JSON.parse(line)
-            if (json.response) {
-              controller.enqueue(new TextEncoder().encode(JSON.stringify({ response: json.response }) + "\n"))
+            if (json.message) {
+              controller.enqueue(new TextEncoder().encode(JSON.stringify({ response: json.message.content }) + "\n"))
             }
           } catch {
-            // ignore
+            // ignore malformed chunks
           }
         }
       }
@@ -47,8 +47,7 @@ export const POST = async (req: NextRequest) => {
 
   return new Response(stream, {
     headers: {
-      "Content-Type": "application/json",
-      "Transfer-Encoding": "chunked",
+      "Content-Type": "application/x-ndjson",
     },
   })
 }

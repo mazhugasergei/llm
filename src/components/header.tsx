@@ -10,5 +10,5 @@ export const Header = () => {
 }
 
 const Logo = () => {
-  return <h1 className="text-xl font-bold">Ollama Chat</h1>
+  return <h1 className="text-lg font-bold">Ollama Chat</h1>
 }

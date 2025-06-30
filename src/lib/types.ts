@@ -1,5 +1,5 @@
 export type Message = {
   role: "user" | "bot"
-  message: string
+  content: string
   variant?: "default" | "destructive"
 }

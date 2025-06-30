@@ -15,6 +15,7 @@ type FormData = {
 export function Chat() {
   const { register, handleSubmit, reset: resetForm } = useForm<FormData>()
   const abortControllerRef = useRef<AbortController | null>(null)
+  const bottomRef = useRef<HTMLDivElement>(null)
   const [isLoading, setIsLoading] = useState(false)
   const [messages, setMessages] = useState<Message[]>([])
 
@@ -24,14 +25,17 @@ export function Chat() {
     }
   }, [])
 
-  const onSubmit = async ({ prompt = "" }: FormData) => {
-    if (isLoading || !prompt.length) {
-      abortControllerRef.current?.abort()
-      return
-    }
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: "smooth" })
+  }, [messages])
 
+  const onSubmit = async ({ prompt = "" }: FormData) => {
     setIsLoading(true)
-    const userMessage: Message = { role: "user", message: prompt }
+
+    const _prompt = prompt.trim()
+    if (!_prompt.length) return
+
+    const userMessage: Message = { role: "user", content: _prompt }
     const updatedMessages = [...messages, userMessage]
     setMessages(updatedMessages)
     resetForm()
@@ -40,24 +44,25 @@ export function Chat() {
     abortControllerRef.current = controller
 
     try {
-      const res = await fetch("/api", {
+      const response = await fetch("/api", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt }),
+        body: JSON.stringify({ messages: updatedMessages }),
         signal: controller.signal,
       })
 
-      setMessages((prev) => [...prev, { role: "bot", message: "" }])
+      if (!response.ok || !response.body) {
+        setIsLoading(false)
+        setMessages((prev) => [...prev, { role: "bot", content: "Ollama API error", variant: "destructive" }])
+        return
+      }
 
-      const reader = res.body?.getReader()
+      setMessages((prev) => [...prev, { role: "bot", content: "" }])
+
+      const reader = response.body.getReader()
       const decoder = new TextDecoder("utf-8")
       let buffer = ""
       let message = ""
-
-      if (!reader) {
-        setIsLoading(false)
-        return
-      }
 
       while (true) {
         const { done, value } = await reader.read()
@@ -73,7 +78,7 @@ export function Chat() {
             message += json.response
             setMessages((prev) => {
               const res = [...prev]
-              res[res.length - 1] = { role: "bot", message }
+              res[res.length - 1] = { role: "bot", content: message }
               return res
             })
           } catch {
@@ -86,7 +91,7 @@ export function Chat() {
         // ignore abort errors
       } else {
         console.error(error)
-        setMessages((prev) => [...prev, { role: "bot", message: error.message, variant: "destructive" }])
+        setMessages((prev) => [...prev, { role: "bot", content: error.message, variant: "destructive" }])
       }
     } finally {
       setIsLoading(false)
@@ -104,30 +109,44 @@ export function Chat() {
             key={i}
             variant={msg.variant ?? (msg.role === "bot" ? "secondary" : "default")}
             className={cn(
-              msg.role === "user" && "self-end text-right md:ml-6",
+              msg.role === "user" && "self-end border text-right md:ml-6",
               msg.role === "bot" && "self-start text-left md:mr-6"
             )}
           >
-            <Markdown>{msg.message}</Markdown>
+            <Markdown>{msg.content}</Markdown>
           </Message>
         ))}
 
         {isLoading && messages[messages.length - 1].role === "user" && <LoaderInline />}
       </div>
 
-      <form onSubmit={handleSubmit(onSubmit)} className="bg-background sticky bottom-0 z-50 py-2">
+      <form
+        onSubmit={isLoading ? undefined : handleSubmit(onSubmit)}
+        className="bg-background sticky bottom-0 z-50 py-2"
+      >
         <div className="relative isolate flex justify-end">
           <Input
             {...register("prompt", { required: !isLoading })}
             placeholder="Type a message"
             autoComplete="off"
-            className="absolute inset-0 -z-1 h-full w-full pr-19 pl-4"
+            className="absolute inset-0 -z-1 h-full w-full rounded-full border-none pr-19 pl-4"
           />
-          <Button type="submit" size="sm" className="m-2 rounded-full">
-            {isLoading ? <div className="bg-background size-3" /> : "Send"}
-          </Button>
+          <div className="p-2">
+            {!isLoading && (
+              <Button type="submit" size="sm" className="rounded-full">
+                Send
+              </Button>
+            )}
+            {isLoading && (
+              <Button size="icon" onClick={() => abortControllerRef.current?.abort()} className="size-8 rounded-full">
+                <div className="bg-background size-2.5" />
+              </Button>
+            )}
+          </div>
         </div>
       </form>
+
+      <div ref={bottomRef} />
     </div>
   )
 }
@@ -155,7 +174,7 @@ const Message = ({
 }: React.ComponentProps<"div"> & { variant?: "default" | "destructive" | "secondary" }) => (
   <div
     className={cn(
-      "bg-background rounded-md border px-4 py-3 text-sm",
+      "bg-background rounded-md px-4 py-3 text-sm",
       variant === "default" && "bg-background",
       variant === "secondary" && "bg-secondary",
       variant === "destructive" && "bg-background border-destructive text-destructive",
